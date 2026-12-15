@@ -1,0 +1,65 @@
+name: Web
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "3.1.74"
+
+      - name: Build static site
+        run: ./scripts/build-web.sh
+
+      - name: Upload site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendezvous-web
+          path: |
+            site/index.html
+            site/index.js
+            site/index.wasm
+          if-no-files-found: error
+
+      # Preview deploy when the repo has Vercel credentials. A missing token
+      # (or missing project ids) skips this step successfully — the Vercel
+      # build image has no Emscripten, so deploys use this prebuilt output.
+      - name: Deploy preview to Vercel
+        if: github.event_name == 'push'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "${VERCEL_TOKEN}" ]; then
+            echo "VERCEL_TOKEN is not set; skipping Vercel deploy."
+            exit 0
+          fi
+          if [ -z "${VERCEL_ORG_ID}" ] || [ -z "${VERCEL_PROJECT_ID}" ]; then
+            echo "VERCEL_ORG_ID or VERCEL_PROJECT_ID is not set; skipping Vercel deploy."
+            exit 0
+          fi
+          mkdir -p .vercel/output/static
+          cp site/index.html site/index.js site/index.wasm .vercel/output/static/
+          printf '%s\n' "{\"orgId\":\"${VERCEL_ORG_ID}\",\"projectId\":\"${VERCEL_PROJECT_ID}\"}" > .vercel/project.json
+          cat > .vercel/output/config.json << 'EOF'
+          {
+            "version": 3,
+            "overrides": {
+              "index.wasm": {
+                "contentType": "application/wasm"
+              }
+            }
+          }
+          EOF
+          npx --yes vercel@41 deploy --prebuilt --token "$VERCEL_TOKEN" --yes
