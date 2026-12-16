@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Rendezvous Visualizer</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #080a10;
+      color: #d7dde8;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* The drawing buffer tracks this box; keep padding and border at 0
+       so mouse coordinates match the canvas. */
+    #canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 0;
+      outline: none;
+      background: #080a10;
+      touch-action: none;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(8, 10, 16, 0.92);
+      pointer-events: none;
+    }
+
+    #splash[hidden] {
+      display: none;
+    }
+
+    #splash h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    #splash p {
+      margin: 0;
+      max-width: 40rem;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #9aa3b5;
+    }
+
+    #status {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #6f7a90;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="splash">
+    <h1>Rendezvous Visualizer</h1>
+    <p>1–5 time warp · Space pause · R reset · drag to orbit · scroll to zoom</p>
+    <div id="status">Loading…</div>
+  </div>
+  <script>
+    var canvas = document.getElementById("canvas");
+    var splash = document.getElementById("splash");
+    var statusElement = document.getElementById("status");
+
+    function focusCanvas() {
+      if (canvas) canvas.focus();
+    }
+
+    // Keep Space (pause) from scrolling the page. Other listeners still see the event.
+    window.addEventListener("keydown", function (event) {
+      if (event.code === "Space" || event.code === "ArrowUp" || event.code === "ArrowDown" ||
+          event.code === "ArrowLeft" || event.code === "ArrowRight") {
+        event.preventDefault();
+      }
+    });
+
+    window.addEventListener("pointerdown", focusCanvas);
+
+    var Module = {
+      canvas: canvas,
+      print: function (text) { console.log(text); },
+      printErr: function (text) { console.warn(text); },
+      setStatus: function (text) {
+        if (statusElement && text) statusElement.textContent = text;
+      }
+    };
+
+    window.addEventListener("error", function (event) {
+      if (!splash || splash.hidden) return;
+      if (statusElement) statusElement.textContent = event.message || "Failed to start";
+    });
+  </script>
+  <script async type="text/javascript" src="index.js"></script>
+</body>
+</html>
